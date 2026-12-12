@@ -62,6 +62,10 @@ For each account in `payload.accounts`:
 
 ## 2. Dashboard Live Polling Endpoint
 - **Endpoint:** `GET /api/dashboard`
+- **Query Params (Opsional):**
+  - `timeframe`: `24H` (default), `7D`, atau `30D`.
+  - `accountId`: Filter metrik & kurva ke satu `TradingAccount.id` tertentu.
+  - `includeCurve`: `1` (default) atau `0` (melewati query `EquitySnapshot` pada polling 3 detik agar hemat pembacaan database).
 - **Auth:** Required (NextAuth Session Cookie)
 - **Behavior:**
   - Checks user role. If `ADMIN`, fetches all `TradingAccount` records with `positions` ordered by `openTime desc`.

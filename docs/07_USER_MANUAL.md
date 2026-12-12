@@ -38,18 +38,19 @@ Panduan ini ditujukan untuk pengguna aplikasi web **MT5 Live Monitor** baik deng
 3. **Connected Terminals (Kartu Akun):**
    - Menampilkan Alias/Nomor Akun, Broker, Badge `ONLINE` / `OFFLINE`, Balance, Equity, Margin Level %, dan Floating P/L.
    - **Status `ONLINE` vs `OFFLINE`:** Terminal dianggap `ONLINE` jika menerima pembaruan data dalam **15 detik** terakhir. Jika agen lokal mati atau internet terputus > 15 detik, status otomatis berubah menjadi `OFFLINE`.
-   - **Klik Kartu Akun:** Mengklik salah satu kartu akan memfilter tabel posisi terbuka dan grafik ekuitas khusus untuk akun tersebut. Klik kembali untuk mereset filter.
+   - **Klik Kartu Akun:** Mengklik salah satu kartu akan memfilter KPI, tabel posisi terbuka, dan grafik khusus untuk akun tersebut (ditandai banner `Filtered view` di bagian atas). Klik kembali atau tekan **Show All Accounts** untuk mereset filter.
 4. **Live Open Positions (Tabel Posisi):**
    - Menampilkan seluruh transaksi terbuka (`Account`, `Ticket`, `Symbol`, `Type BUY/SELL`, `Lots`, `Open Price`, `Current Price`, `SL / TP`, `Swap`, dan `Profit`).
-5. **Equity Curve Chart:**
-   - Menampilkan grafik area **Equity** (hijau) dan garis putus-putus **Balance** (abu-abu).
+5. **Balance & Equity Curve Chart:**
+   - Menampilkan grafik area **Equity** (hijau) dan garis **Balance** (biru) yang bergerak live di ujung kanan setiap 3 detik.
+   - Klik pill **Equity** atau **Balance** di legend grafik untuk menampilkan/menyembunyikan masing-masing garis beserta nilai terkininya.
    - Gunakan tombol **`24H | 7D | 30D`** di kanan atas grafik untuk mengubah rentang waktu.
 
 ### B. Tampilan Mobile (`< 768px`)
 Tampilan mobile dirancang menyerupai aplikasi trading Android dengan **Bottom Navigation Bar** berisi 4 tab:
-1. **Overview:** Kartu ringkasan Total Equity & Floating P/L, kartu akun yang bisa digeser ke samping (*swipe*), dan grafik Equity Curve.
+1. **Overview:** Kartu ringkasan Total Equity & Floating P/L, kartu akun yang bisa digeser ke samping (*swipe*), dan grafik Balance & Equity Curve.
 2. **Positions:** Chip filter akun di bagian atas dan daftar posisi terbuka dalam bentuk kartu yang mudah dibaca tanpa geser horizontal. Angka badge pada ikon tab menunjukkan jumlah posisi aktif.
-3. **Terminals:** Daftar lengkap status dan metrik detail setiap terminal MT5 (Balance, Equity, Free Margin, Margin Level, Status Online/Offline).
+3. **Terminals:** Daftar lengkap status dan metrik detail setiap terminal MT5 (Balance, Equity, Free Margin, Margin Level, Status Online/Offline). Mengetuk salah satu terminal akan langsung memfilter dan membuka tab **Positions** untuk akun tersebut.
 4. **Account:** Informasi profil pengguna, pintasan ke **Admin Settings** (khusus `ADMIN`), dan tombol **Sign Out**.
 
 ---
