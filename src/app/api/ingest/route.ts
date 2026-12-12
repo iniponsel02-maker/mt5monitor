@@ -102,43 +102,45 @@ export async function POST(request: NextRequest) {
           },
         });
 
-        for (const pos of account.positions) {
-          const openTime = new Date(pos.openTime);
-          await tx.livePosition.upsert({
-            where: {
-              tradingAccountId_ticket: {
-                tradingAccountId: tradingAccount.id,
-                ticket: pos.ticket,
+        await Promise.all(
+          account.positions.map((pos) => {
+            const openTime = new Date(pos.openTime);
+            return tx.livePosition.upsert({
+              where: {
+                tradingAccountId_ticket: {
+                  tradingAccountId: tradingAccount.id,
+                  ticket: pos.ticket,
+                },
               },
-            },
-            create: {
-              ticket: pos.ticket,
-              tradingAccountId: tradingAccount.id,
-              symbol: pos.symbol,
-              type: pos.type,
-              volume: pos.volume,
-              openPrice: pos.openPrice,
-              currentPrice: pos.currentPrice,
-              sl: pos.sl,
-              tp: pos.tp,
-              swap: pos.swap,
-              profit: pos.profit,
-              openTime,
-            },
-            update: {
-              symbol: pos.symbol,
-              type: pos.type,
-              volume: pos.volume,
-              openPrice: pos.openPrice,
-              currentPrice: pos.currentPrice,
-              sl: pos.sl,
-              tp: pos.tp,
-              swap: pos.swap,
-              profit: pos.profit,
-              openTime,
-            },
-          });
-        }
+              create: {
+                ticket: pos.ticket,
+                tradingAccountId: tradingAccount.id,
+                symbol: pos.symbol,
+                type: pos.type,
+                volume: pos.volume,
+                openPrice: pos.openPrice,
+                currentPrice: pos.currentPrice,
+                sl: pos.sl,
+                tp: pos.tp,
+                swap: pos.swap,
+                profit: pos.profit,
+                openTime,
+              },
+              update: {
+                symbol: pos.symbol,
+                type: pos.type,
+                volume: pos.volume,
+                openPrice: pos.openPrice,
+                currentPrice: pos.currentPrice,
+                sl: pos.sl,
+                tp: pos.tp,
+                swap: pos.swap,
+                profit: pos.profit,
+                openTime,
+              },
+            });
+          }),
+        );
 
         if (saveSnapshot) {
           await tx.equitySnapshot.create({
@@ -159,7 +161,7 @@ export async function POST(request: NextRequest) {
           where: { recordedAt: { lt: cutoff } },
         });
       }
-    });
+    }, { maxWait: 5000, timeout: 15000 });
 
     return NextResponse.json({
       status: "ok",

@@ -1,7 +1,7 @@
 "use client";
 
 import { useQuery } from "@tanstack/react-query";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { DesktopDashboard } from "@/components/dashboard/desktop-dashboard";
 import type { Timeframe } from "@/components/dashboard/equity-chart";
 import { MobileDashboard } from "@/components/dashboard/mobile-dashboard";
@@ -22,8 +22,12 @@ interface DashboardClientProps {
 async function fetchDashboard(
   timeframe: Timeframe,
   accountId: string | null,
+  includeCurve: boolean,
 ): Promise<DashboardResponseDTO> {
-  const params = new URLSearchParams({ timeframe });
+  const params = new URLSearchParams({
+    timeframe,
+    includeCurve: includeCurve ? "1" : "0",
+  });
   if (accountId) {
     params.set("accountId", accountId);
   }
@@ -42,14 +46,32 @@ export function DashboardClient({ user }: DashboardClientProps) {
   );
   const [timeframe, setTimeframe] = useState<Timeframe>("24H");
 
-  const { data, isFetching, isLoading, isError } = useQuery({
-    queryKey: ["dashboard", timeframe, selectedAccountId],
-    queryFn: () => fetchDashboard(timeframe, selectedAccountId),
+  // Live 3-second poll skips heavy EquitySnapshot reads to protect free-tier DB
+  const liveQuery = useQuery({
+    queryKey: ["dashboard-live", selectedAccountId],
+    queryFn: () => fetchDashboard(timeframe, selectedAccountId, false),
     refetchInterval: 3000,
     refetchIntervalInBackground: false,
   });
 
-  const accounts: TradingAccountDTO[] = data?.accounts ?? [];
+  // Equity curve updates every 30 minutes on backend; poll every 5 minutes
+  const curveQuery = useQuery({
+    queryKey: ["dashboard-curve", timeframe, selectedAccountId],
+    queryFn: () => fetchDashboard(timeframe, selectedAccountId, true),
+    staleTime: 60_000,
+    refetchInterval: 5 * 60_000,
+    refetchIntervalInBackground: false,
+  });
+
+  const mergedData = useMemo<DashboardResponseDTO | undefined>(() => {
+    if (!liveQuery.data) return undefined;
+    return {
+      ...liveQuery.data,
+      equityCurve: curveQuery.data?.equityCurve ?? [],
+    };
+  }, [liveQuery.data, curveQuery.data]);
+
+  const accounts: TradingAccountDTO[] = mergedData?.accounts ?? [];
   const visibleAccounts = selectedAccountId
     ? accounts.filter((a) => a.id === selectedAccountId)
     : accounts;
@@ -65,10 +87,10 @@ export function DashboardClient({ user }: DashboardClientProps) {
     <>
       <MobileDashboard
         user={user}
-        data={data}
-        isFetching={isFetching}
-        isLoading={isLoading}
-        isError={isError}
+        data={mergedData}
+        isFetching={liveQuery.isFetching}
+        isLoading={liveQuery.isLoading}
+        isError={liveQuery.isError}
         selectedAccountId={selectedAccountId}
         onSelectAccount={setSelectedAccountId}
         timeframe={timeframe}
@@ -79,10 +101,10 @@ export function DashboardClient({ user }: DashboardClientProps) {
 
       <DesktopDashboard
         user={user}
-        data={data}
-        isFetching={isFetching}
-        isLoading={isLoading}
-        isError={isError}
+        data={mergedData}
+        isFetching={liveQuery.isFetching}
+        isLoading={liveQuery.isLoading}
+        isError={liveQuery.isError}
         selectedAccountId={selectedAccountId}
         onSelectAccount={setSelectedAccountId}
         timeframe={timeframe}

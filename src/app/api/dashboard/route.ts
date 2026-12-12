@@ -24,6 +24,7 @@ export async function GET(request: NextRequest) {
   const { searchParams } = request.nextUrl;
   const timeframeParam = searchParams.get("timeframe") ?? "24H";
   const selectedAccountId = searchParams.get("accountId");
+  const includeCurve = searchParams.get("includeCurve") !== "0";
   const windowMs = TIMEFRAME_MS[timeframeParam] ?? TIMEFRAME_MS["24H"];
 
   const now = new Date();
@@ -58,11 +59,16 @@ export async function GET(request: NextRequest) {
       : permittedIds;
 
   const snapshots =
-    snapshotAccountIds.length > 0
+    includeCurve && snapshotAccountIds.length > 0
       ? await prisma.equitySnapshot.findMany({
           where: {
             tradingAccountId: { in: snapshotAccountIds },
             recordedAt: { gte: since },
+          },
+          select: {
+            recordedAt: true,
+            balance: true,
+            equity: true,
           },
           orderBy: { recordedAt: "asc" },
         })
@@ -160,5 +166,7 @@ export async function GET(request: NextRequest) {
     equityCurve,
   };
 
-  return NextResponse.json(response);
+  return NextResponse.json(response, {
+    headers: { "Cache-Control": "no-store, max-age=0" },
+  });
 }

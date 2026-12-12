@@ -1,3 +1,4 @@
+import { Prisma } from "@prisma/client";
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { auth } from "@/auth";
@@ -34,15 +35,25 @@ export async function PATCH(
 
   const aliasValue = parsed.data.alias?.trim() || null;
 
-  const updated = await prisma.tradingAccount.update({
-    where: { id },
-    data: { alias: aliasValue },
-    select: {
-      id: true,
-      accountNumber: true,
-      alias: true,
-    },
-  });
+  try {
+    const updated = await prisma.tradingAccount.update({
+      where: { id },
+      data: { alias: aliasValue },
+      select: {
+        id: true,
+        accountNumber: true,
+        alias: true,
+      },
+    });
 
-  return NextResponse.json(updated);
+    return NextResponse.json(updated);
+  } catch (error) {
+    if (
+      error instanceof Prisma.PrismaClientKnownRequestError &&
+      error.code === "P2025"
+    ) {
+      return NextResponse.json({ error: "Account not found" }, { status: 404 });
+    }
+    throw error;
+  }
 }

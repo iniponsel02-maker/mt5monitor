@@ -1,4 +1,5 @@
 import json
+import math
 import os
 import time
 from datetime import datetime, timezone
@@ -14,6 +15,22 @@ load_dotenv(BASE_DIR / ".env")
 API_URL = os.getenv("API_URL", "http://localhost:3000/api/ingest")
 AGENT_API_SECRET = os.getenv("AGENT_API_SECRET", "")
 CONFIG_PATH = BASE_DIR / "config.json"
+
+
+def safe_float(value: object, default: float = 0.0) -> float:
+    try:
+        num = float(value)  # type: ignore[arg-type]
+        return num if math.isfinite(num) else default
+    except (TypeError, ValueError):
+        return default
+
+
+def safe_int(value: object, default: int = 100) -> int:
+    try:
+        num = int(value)  # type: ignore[arg-type]
+        return max(0, num)
+    except (TypeError, ValueError):
+        return default
 
 
 def load_config() -> dict:
@@ -44,15 +61,15 @@ def collect_terminal(terminal: dict) -> dict | None:
                 positions.append(
                     {
                         "ticket": str(pos.ticket),
-                        "symbol": pos.symbol,
+                        "symbol": str(pos.symbol),
                         "type": "BUY" if pos.type == 0 else "SELL",
-                        "volume": float(pos.volume),
-                        "openPrice": float(pos.price_open),
-                        "currentPrice": float(pos.price_current),
-                        "sl": float(pos.sl),
-                        "tp": float(pos.tp),
-                        "swap": float(pos.swap),
-                        "profit": float(pos.profit),
+                        "volume": max(0.0, safe_float(pos.volume)),
+                        "openPrice": safe_float(pos.price_open),
+                        "currentPrice": safe_float(pos.price_current),
+                        "sl": safe_float(pos.sl),
+                        "tp": safe_float(pos.tp),
+                        "swap": safe_float(pos.swap),
+                        "profit": safe_float(pos.profit),
                         "openTime": datetime.fromtimestamp(
                             pos.time, tz=timezone.utc
                         ).isoformat(),
@@ -64,17 +81,17 @@ def collect_terminal(terminal: dict) -> dict | None:
 
         return {
             "accountNumber": str(account_info.login),
-            "broker": str(account_info.company),
-            "server": str(account_info.server),
-            "currency": str(account_info.currency),
-            "leverage": int(account_info.leverage),
+            "broker": str(account_info.company or "Unknown").strip() or "Unknown",
+            "server": str(account_info.server or "Unknown").strip() or "Unknown",
+            "currency": str(account_info.currency or "USD").strip() or "USD",
+            "leverage": safe_int(account_info.leverage, 100),
             "isConnected": is_connected,
-            "balance": float(account_info.balance),
-            "equity": float(account_info.equity),
-            "margin": float(account_info.margin),
-            "freeMargin": float(account_info.margin_free),
-            "marginLevel": float(account_info.margin_level),
-            "floatingPl": float(account_info.profit),
+            "balance": safe_float(account_info.balance),
+            "equity": safe_float(account_info.equity),
+            "margin": safe_float(account_info.margin),
+            "freeMargin": safe_float(account_info.margin_free),
+            "marginLevel": safe_float(account_info.margin_level),
+            "floatingPl": safe_float(account_info.profit),
             "positions": positions,
         }
     except Exception as exc:
@@ -89,15 +106,18 @@ def main() -> None:
         raise RuntimeError("AGENT_API_SECRET is not set in agent/.env")
 
     config = load_config()
-    poll_interval = int(config.get("poll_interval_seconds", 3))
-    snapshot_interval_sec = int(config.get("snapshot_interval_minutes", 30)) * 60
+    poll_interval = max(1, int(config.get("poll_interval_seconds", 3)))
+    snapshot_interval_sec = max(1, int(config.get("snapshot_interval_minutes", 30))) * 60
     terminals = config.get("terminals", [])
 
     last_snapshot_time = 0.0
-    headers = {
-        "Content-Type": "application/json",
-        "Authorization": f"Bearer {AGENT_API_SECRET}",
-    }
+    session = requests.Session()
+    session.headers.update(
+        {
+            "Content-Type": "application/json",
+            "Authorization": f"Bearer {AGENT_API_SECRET}",
+        }
+    )
 
     print(f"[INFO] MT5 Collector started. Pushing to {API_URL} every {poll_interval}s.")
 
@@ -119,9 +139,7 @@ def main() -> None:
                 "accounts": accounts,
             }
             try:
-                resp = requests.post(
-                    API_URL, json=payload, headers=headers, timeout=5
-                )
+                resp = session.post(API_URL, json=payload, timeout=5)
                 if resp.status_code == 200:
                     if save_snapshot:
                         last_snapshot_time = now_wall

@@ -1,3 +1,4 @@
+import { Prisma } from "@prisma/client";
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { auth } from "@/auth";
@@ -34,44 +35,61 @@ export async function PATCH(
     );
   }
 
-  const updated = await prisma.$transaction(async (tx) => {
-    if (parsed.data.accountIds !== undefined) {
-      await tx.accountAccess.deleteMany({ where: { userId: id } });
-      if (parsed.data.accountIds.length > 0) {
-        await tx.accountAccess.createMany({
-          data: parsed.data.accountIds.map((tradingAccountId) => ({
-            userId: id,
-            tradingAccountId,
-          })),
-        });
+  if (id === session.user.id && parsed.data.role === "VIEWER") {
+    return NextResponse.json(
+      { error: "Cannot demote your own admin account" },
+      { status: 400 },
+    );
+  }
+
+  try {
+    const updated = await prisma.$transaction(async (tx) => {
+      if (parsed.data.accountIds !== undefined) {
+        await tx.accountAccess.deleteMany({ where: { userId: id } });
+        if (parsed.data.accountIds.length > 0) {
+          await tx.accountAccess.createMany({
+            data: parsed.data.accountIds.map((tradingAccountId) => ({
+              userId: id,
+              tradingAccountId,
+            })),
+          });
+        }
       }
-    }
 
-    return tx.user.update({
-      where: { id },
-      data: {
-        ...(parsed.data.name !== undefined
-          ? { name: parsed.data.name.trim() }
-          : {}),
-        ...(parsed.data.role !== undefined ? { role: parsed.data.role } : {}),
-      },
-      select: {
-        id: true,
-        name: true,
-        email: true,
-        role: true,
-        accounts: { select: { tradingAccountId: true } },
-      },
+      return tx.user.update({
+        where: { id },
+        data: {
+          ...(parsed.data.name !== undefined
+            ? { name: parsed.data.name.trim() }
+            : {}),
+          ...(parsed.data.role !== undefined ? { role: parsed.data.role } : {}),
+        },
+        select: {
+          id: true,
+          name: true,
+          email: true,
+          role: true,
+          accounts: { select: { tradingAccountId: true } },
+        },
+      });
     });
-  });
 
-  return NextResponse.json({
-    id: updated.id,
-    name: updated.name,
-    email: updated.email,
-    role: updated.role,
-    accountIds: updated.accounts.map((a) => a.tradingAccountId),
-  });
+    return NextResponse.json({
+      id: updated.id,
+      name: updated.name,
+      email: updated.email,
+      role: updated.role,
+      accountIds: updated.accounts.map((a) => a.tradingAccountId),
+    });
+  } catch (error) {
+    if (
+      error instanceof Prisma.PrismaClientKnownRequestError &&
+      error.code === "P2025"
+    ) {
+      return NextResponse.json({ error: "User not found" }, { status: 404 });
+    }
+    throw error;
+  }
 }
 
 export async function DELETE(
@@ -91,6 +109,16 @@ export async function DELETE(
     );
   }
 
-  await prisma.user.delete({ where: { id } });
-  return NextResponse.json({ status: "deleted" });
+  try {
+    await prisma.user.delete({ where: { id } });
+    return NextResponse.json({ status: "deleted" });
+  } catch (error) {
+    if (
+      error instanceof Prisma.PrismaClientKnownRequestError &&
+      error.code === "P2025"
+    ) {
+      return NextResponse.json({ error: "User not found" }, { status: 404 });
+    }
+    throw error;
+  }
 }

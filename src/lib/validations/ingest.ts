@@ -16,10 +16,10 @@ export const positionSchema = z.object({
 
 export const accountIngestSchema = z.object({
   accountNumber: z.string().min(1),
-  broker: z.string().min(1),
-  server: z.string().min(1),
-  currency: z.string().min(1).default("USD"),
-  leverage: z.number().int().positive().default(100),
+  broker: z.string().trim().min(1).catch("Unknown"),
+  server: z.string().trim().min(1).catch("Unknown"),
+  currency: z.string().trim().min(1).default("USD"),
+  leverage: z.number().int().nonnegative().default(100),
   isConnected: z.boolean(),
   balance: z.number(),
   equity: z.number(),
