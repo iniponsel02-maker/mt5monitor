@@ -175,8 +175,18 @@ python agent\collector.py
 ```
 Buka dashboard web di browser/HP — data Balance, Equity, dan Open Positions akan muncul dan memperbarui diri setiap 3 detik. Tekan `Ctrl+C` jika ingin menghentikan uji coba manual.
 
-### Langkah 6: Jalankan Otomatis 24/7 sebagai Windows Service (NSSM)
-Agar agent tetap berjalan di background (walau jendela terminal ditutup atau PC restart):
+### Langkah 6: Jalankan Otomatis 24/7 Saat PC Restart / Mati Listrik
+
+#### Opsi 1: File `.bat` di Windows Startup (Paling Mudah & Kompatibel dengan GUI MT5)
+Karena library `MetaTrader5` berkomunikasi lewat IPC dengan jendela aplikasi MT5 di sesi desktop user, menjalankan agent di sesi user yang sama sangat stabil:
+1. File **[agent/start_agent.bat](agent/start_agent.bat)** sudah tersedia (otomatis menunggu 15 detik saat booting agar MT5 selesai login, lalu menjalankan `collector.py` dalam loop auto-restart).
+2. Klik kanan `agent\start_agent.bat` → **Create shortcut**.
+3. Tekan `Win + R`, ketik `shell:startup`, lalu tekan **Enter**.
+4. Pindahkan shortcut `start_agent.bat` tadi ke folder **Startup** tersebut.
+5. *(Jika PC sering mati listrik dan menyala tanpa Anda mengetik password Windows, aktifkan Windows Auto-Login via `netplwiz` agar desktop & MT5 langsung terbuka otomatis.)*
+
+#### Opsi 2: Windows Service (NSSM)
+Agar agent tetap berjalan di background tanpa jendela CMD:
 1. Download **NSSM (Non-Sucking Service Manager)** dan ekstrak `nssm.exe` (64-bit) ke `C:\nssm\nssm.exe`.
 2. Cari lokasi lengkap `python.exe` Anda:
    ```powershell
