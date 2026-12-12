@@ -4,6 +4,35 @@ import { z } from "zod";
 import { auth } from "@/auth";
 import { prisma } from "@/lib/prisma";
 
+// DELETE /api/admin/accounts/[id] — permanently remove a trading account
+export async function DELETE(
+  _request: NextRequest,
+  context: { params: Promise<{ id: string }> },
+) {
+  const session = await auth();
+  if (!session?.user || session.user.role !== "ADMIN") {
+    return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+  }
+
+  const { id } = await context.params;
+
+  try {
+    const deleted = await prisma.tradingAccount.delete({
+      where: { id },
+      select: { id: true, accountNumber: true, alias: true, broker: true },
+    });
+    return NextResponse.json({ deleted });
+  } catch (error) {
+    if (
+      error instanceof Prisma.PrismaClientKnownRequestError &&
+      error.code === "P2025"
+    ) {
+      return NextResponse.json({ error: "Account not found" }, { status: 404 });
+    }
+    throw error;
+  }
+}
+
 const updateAccountSchema = z.object({
   alias: z.string().max(60).nullable(),
 });
