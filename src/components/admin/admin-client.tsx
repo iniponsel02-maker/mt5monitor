@@ -178,10 +178,10 @@ export function AdminClient({ currentUserId }: { currentUserId: string }) {
                 >
                   <div>
                     <p className="font-mono text-xs font-semibold tabular-nums text-[var(--text-primary)]">
-                      #{acc.accountNumber} Â· {acc.broker}
+                      #{acc.accountNumber} · {acc.broker}
                     </p>
                     <p className="font-mono text-[11px] tabular-nums text-[var(--text-secondary)]">
-                      Balance {formatCurrency(acc.balance)} Â· Equity{" "}
+                      Balance {formatCurrency(acc.balance)} · Equity{" "}
                       {formatCurrency(acc.equity)}
                     </p>
                   </div>
