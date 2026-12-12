@@ -37,6 +37,7 @@ export function AdminClient({ currentUserId }: { currentUserId: string }) {
   const [selectedAccounts, setSelectedAccounts] = useState<string[]>([]);
   const [creating, setCreating] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [deletingAccountId, setDeletingAccountId] = useState<string | null>(null);
 
   const loadData = useCallback(async () => {
     const res = await fetch("/api/admin/users", { cache: "no-store" });
@@ -125,6 +126,18 @@ export function AdminClient({ currentUserId }: { currentUserId: string }) {
     }
   }
 
+  async function deleteAccount(accountId: string, label: string) {
+    if (!window.confirm(`Hapus akun "${label}" secara permanen?\n\nSemua posisi dan snapshot historis akan ikut terhapus.`)) return;
+    setDeletingAccountId(accountId);
+    const res = await fetch(`/api/admin/accounts/${accountId}`, {
+      method: "DELETE",
+    });
+    setDeletingAccountId(null);
+    if (res.ok) {
+      await loadData();
+    }
+  }
+
   return (
     <div className="min-h-screen bg-[var(--bg-canvas)] text-[var(--text-primary)]">
       <header className="sticky top-0 z-30 h-14 border-b border-[var(--border-subtle)] bg-[var(--bg-canvas)]/90 backdrop-blur-md">
@@ -201,6 +214,19 @@ export function AdminClient({ currentUserId }: { currentUserId: string }) {
                         "Saving..."
                       ) : (
                         "Save"
+                      )}
+                    </button>
+                    <button
+                      type="button"
+                      disabled={deletingAccountId === acc.id}
+                      onClick={() => deleteAccount(acc.id, acc.alias || `#${acc.accountNumber}`)}
+                      title="Delete this account permanently"
+                      className="flex h-8 w-8 shrink-0 items-center justify-center rounded border border-[var(--border-subtle)] bg-[var(--bg-canvas)] text-[var(--text-muted)] hover:border-rose-500/40 hover:text-rose-500 disabled:opacity-50"
+                    >
+                      {deletingAccountId === acc.id ? (
+                        <span className="text-[10px]">...</span>
+                      ) : (
+                        <Trash2 className="h-3.5 w-3.5" />
                       )}
                     </button>
                   </div>
