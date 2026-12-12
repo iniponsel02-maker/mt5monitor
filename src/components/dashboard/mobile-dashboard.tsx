@@ -73,6 +73,10 @@ export function MobileDashboard({
     totalOpenPositions: 0,
   };
 
+  const selectedAccount = selectedAccountId
+    ? accounts.find((a) => a.id === selectedAccountId) ?? null
+    : null;
+
   return (
     <div className="min-h-screen bg-[var(--bg-canvas)] pb-20 text-[var(--text-primary)] md:hidden">
       {/* Compact Android-Style Top App Bar */}
@@ -106,6 +110,24 @@ export function MobileDashboard({
 
       {/* Tab Content */}
       <main className="space-y-4 p-4">
+        {selectedAccount && (activeTab === "overview" || activeTab === "positions") && (
+          <div className="flex items-center justify-between rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-3.5 py-2 text-xs">
+            <span className="truncate text-[var(--text-primary)]">
+              Filtered:{" "}
+              <strong className="font-semibold">
+                {selectedAccount.alias || `#${selectedAccount.accountNumber}`}
+              </strong>
+            </span>
+            <button
+              type="button"
+              onClick={() => onSelectAccount(null)}
+              className="shrink-0 rounded border border-emerald-500/40 bg-[var(--bg-surface)] px-2 py-0.5 text-[11px] font-medium text-[var(--text-primary)]"
+            >
+              Show All
+            </button>
+          </div>
+        )}
+
         {activeTab === "overview" && (
           <>
             {/* Hero Portfolio Balance/Equity Card */}
@@ -339,9 +361,14 @@ export function MobileDashboard({
               </div>
             ) : (
               accounts.map((acc) => (
-                <div
+                <button
                   key={acc.id}
-                  className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4"
+                  type="button"
+                  onClick={() => {
+                    onSelectAccount(acc.id);
+                    setActiveTab("positions");
+                  }}
+                  className="w-full rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4 text-left transition-colors active:bg-[var(--bg-hover)]"
                 >
                   <div className="flex items-start justify-between gap-2">
                     <div>
@@ -404,12 +431,14 @@ export function MobileDashboard({
                   </div>
 
                   <div className="mt-3 flex items-center justify-between border-t border-[var(--border-subtle)] pt-2 text-[11px] text-[var(--text-muted)]">
-                    <span>{acc.positions.length} open positions</span>
+                    <span className="text-emerald-500">
+                      {acc.positions.length} open · View positions →
+                    </span>
                     <span className="font-mono tabular-nums">
                       {formatTimeAgo(acc.lastUpdated, data?.serverTime)}
                     </span>
                   </div>
-                </div>
+                </button>
               ))
             )}
           </div>

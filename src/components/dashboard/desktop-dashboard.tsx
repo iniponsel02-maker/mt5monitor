@@ -61,6 +61,10 @@ export function DesktopDashboard({
     totalOpenPositions: 0,
   };
 
+  const selectedAccount = selectedAccountId
+    ? accounts.find((a) => a.id === selectedAccountId) ?? null
+    : null;
+
   function toggleAccount(id: string) {
     onSelectAccount(selectedAccountId === id ? null : id);
   }
@@ -135,6 +139,27 @@ export function DesktopDashboard({
       </header>
 
       <main className="mx-auto max-w-7xl space-y-4 p-4">
+        {selectedAccount && (
+          <div className="flex items-center justify-between rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-4 py-2 text-xs">
+            <span className="text-[var(--text-primary)]">
+              Filtered view:{" "}
+              <strong className="font-semibold">
+                {selectedAccount.alias || `#${selectedAccount.accountNumber}`}
+              </strong>{" "}
+              <span className="font-mono text-[var(--text-secondary)]">
+                (#{selectedAccount.accountNumber})
+              </span>
+            </span>
+            <button
+              type="button"
+              onClick={() => onSelectAccount(null)}
+              className="rounded border border-emerald-500/40 bg-[var(--bg-surface)] px-2.5 py-0.5 text-[11px] font-medium text-[var(--text-primary)] hover:bg-[var(--bg-hover)]"
+            >
+              Show All Accounts
+            </button>
+          </div>
+        )}
+
         {/* 4-Column KPI Strip */}
         <section className="grid grid-cols-4 gap-3">
           <div className="rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4">
@@ -209,7 +234,13 @@ export function DesktopDashboard({
               admin assignment.
             </div>
           ) : (
-            <div className="grid grid-cols-2 gap-3 lg:grid-cols-3">
+            <div
+              className={`grid gap-3 ${
+                accounts.length === 4
+                  ? "grid-cols-2 xl:grid-cols-4"
+                  : "grid-cols-2 lg:grid-cols-3"
+              }`}
+            >
               {accounts.map((acc) => {
                 const isSelected = selectedAccountId === acc.id;
                 return (
