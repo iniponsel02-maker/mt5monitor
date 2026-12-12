@@ -4,11 +4,14 @@ import {
   AreaSeries,
   ColorType,
   createChart,
+  type IChartApi,
+  type ISeriesApi,
   LineSeries,
   type UTCTimestamp,
 } from "lightweight-charts";
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useTheme } from "@/components/theme-provider";
+import { formatCurrency } from "@/lib/format";
 import type { EquityPointDTO } from "@/types/dashboard";
 
 export type Timeframe = "24H" | "7D" | "30D";
@@ -17,6 +20,8 @@ interface EquityChartProps {
   data: EquityPointDTO[];
   timeframe: Timeframe;
   onTimeframeChange: (tf: Timeframe) => void;
+  liveBalance?: number;
+  liveEquity?: number;
 }
 
 const TIMEFRAMES: Timeframe[] = ["24H", "7D", "30D"];
@@ -25,13 +30,26 @@ export function EquityChart({
   data,
   timeframe,
   onTimeframeChange,
+  liveBalance,
+  liveEquity,
 }: EquityChartProps) {
   const containerRef = useRef<HTMLDivElement | null>(null);
-  const { theme } = useTheme();
+  const chartRef = useRef<IChartApi | null>(null);
+  const equitySeriesRef = useRef<ISeriesApi<"Area"> | null>(null);
+  const balanceSeriesRef = useRef<ISeriesApi<"Line"> | null>(null);
+  const lastTimeframeRef = useRef<Timeframe>(timeframe);
+  const hasFittedRef = useRef(false);
 
+  const { theme } = useTheme();
+  const [showEquity, setShowEquity] = useState(true);
+  const [showBalance, setShowBalance] = useState(true);
+
+  const hasData = data.length > 0;
+
+  // Create chart instance once per theme & data availability
   useEffect(() => {
     const container = containerRef.current;
-    if (!container || data.length === 0) return;
+    if (!container || !hasData) return;
 
     const isLight = theme === "light";
 
@@ -55,7 +73,7 @@ export function EquityChart({
       timeScale: {
         borderColor: isLight ? "#E2E8F0" : "#27272A",
         timeVisible: true,
-        secondsVisible: false,
+        secondsVisible: true,
       },
       crosshair: {
         vertLine: {
@@ -76,19 +94,52 @@ export function EquityChart({
     const equitySeries = chart.addSeries(AreaSeries, {
       lineColor: "#10B981",
       topColor: isLight
-        ? "rgba(16, 185, 129, 0.25)"
-        : "rgba(16, 185, 129, 0.22)",
+        ? "rgba(16, 185, 129, 0.24)"
+        : "rgba(16, 185, 129, 0.20)",
       bottomColor: "rgba(16, 185, 129, 0.0)",
       lineWidth: 2,
       title: "Equity",
     });
 
     const balanceSeries = chart.addSeries(LineSeries, {
-      color: "#71717A",
-      lineWidth: 1,
-      lineStyle: 2,
+      color: "#3B82F6",
+      lineWidth: 2,
+      lineStyle: 0,
       title: "Balance",
     });
+
+    chartRef.current = chart;
+    equitySeriesRef.current = equitySeries;
+    balanceSeriesRef.current = balanceSeries;
+    hasFittedRef.current = false;
+
+    const observer = new ResizeObserver((entries) => {
+      for (const entry of entries) {
+        if (entry.contentRect.width > 0) {
+          chart.applyOptions({ width: entry.contentRect.width });
+        }
+      }
+    });
+    observer.observe(container);
+
+    return () => {
+      observer.disconnect();
+      chart.remove();
+      chartRef.current = null;
+      equitySeriesRef.current = null;
+      balanceSeriesRef.current = null;
+    };
+  }, [theme, hasData]);
+
+  // Smoothly update series data every 3s without recreating the chart
+  useEffect(() => {
+    const chart = chartRef.current;
+    const equitySeries = equitySeriesRef.current;
+    const balanceSeries = balanceSeriesRef.current;
+    if (!chart || !equitySeries || !balanceSeries || data.length === 0) return;
+
+    equitySeries.applyOptions({ visible: showEquity });
+    balanceSeries.applyOptions({ visible: showBalance });
 
     equitySeries.setData(
       data.map((pt) => ({
@@ -104,37 +155,61 @@ export function EquityChart({
       })),
     );
 
-    chart.timeScale().fitContent();
+    if (!hasFittedRef.current || lastTimeframeRef.current !== timeframe) {
+      chart.timeScale().fitContent();
+      hasFittedRef.current = true;
+      lastTimeframeRef.current = timeframe;
+    }
+  }, [data, showEquity, showBalance, timeframe]);
 
-    const observer = new ResizeObserver((entries) => {
-      for (const entry of entries) {
-        chart.applyOptions({ width: entry.contentRect.width });
-      }
-    });
-    observer.observe(container);
-
-    return () => {
-      observer.disconnect();
-      chart.remove();
-    };
-  }, [data, theme]);
+  const latestPoint = data[data.length - 1];
+  const displayEquity = liveEquity ?? latestPoint?.equity;
+  const displayBalance = liveBalance ?? latestPoint?.balance;
 
   return (
     <section className="rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4">
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-        <div className="flex items-center gap-4">
+        <div className="flex flex-wrap items-center gap-3">
           <h2 className="text-xs font-semibold uppercase tracking-wider text-[var(--text-secondary)]">
-            Equity Curve
+            Balance &amp; Equity Curve
           </h2>
-          <div className="flex items-center gap-3 text-[11px] text-[var(--text-secondary)]">
-            <span className="flex items-center gap-1.5">
+
+          <div className="flex items-center gap-2 text-[11px]">
+            <button
+              type="button"
+              onClick={() => setShowEquity((v) => !v)}
+              className={`flex items-center gap-1.5 rounded border px-2 py-0.5 transition-opacity ${
+                showEquity
+                  ? "border-emerald-500/40 bg-emerald-500/10 text-[var(--text-primary)]"
+                  : "border-[var(--border-subtle)] bg-[var(--bg-canvas)] text-[var(--text-muted)] opacity-60"
+              }`}
+            >
               <span className="h-2 w-2 rounded-full bg-[#10B981]" />
-              Equity
-            </span>
-            <span className="flex items-center gap-1.5">
-              <span className="h-0.5 w-3 border-t border-dashed border-[#71717A]" />
-              Balance
-            </span>
+              <span>Equity</span>
+              {displayEquity !== undefined && (
+                <span className="font-mono tabular-nums text-[#10B981]">
+                  {formatCurrency(displayEquity)}
+                </span>
+              )}
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setShowBalance((v) => !v)}
+              className={`flex items-center gap-1.5 rounded border px-2 py-0.5 transition-opacity ${
+                showBalance
+                  ? "border-blue-500/40 bg-blue-500/10 text-[var(--text-primary)]"
+                  : "border-[var(--border-subtle)] bg-[var(--bg-canvas)] text-[var(--text-muted)] opacity-60"
+              }`}
+            >
+              <span className="h-2 w-2 rounded-full bg-[#3B82F6]" />
+              <span>Balance</span>
+              {displayBalance !== undefined && (
+                <span className="font-mono tabular-nums text-[#3B82F6]">
+                  {formatCurrency(displayBalance)}
+                </span>
+              )}
+            </button>
           </div>
         </div>
 
@@ -159,9 +234,9 @@ export function EquityChart({
         </div>
       </div>
 
-      {data.length === 0 ? (
+      {!hasData ? (
         <div className="flex h-[260px] items-center justify-center rounded border border-dashed border-[var(--border-subtle)] bg-[var(--bg-canvas)] text-xs text-[var(--text-muted)]">
-          No equity snapshots recorded in this timeframe yet.
+          Waiting for initial equity &amp; balance data...
         </div>
       ) : (
         <div ref={containerRef} className="w-full" />

@@ -65,9 +65,29 @@ export function DashboardClient({ user }: DashboardClientProps) {
 
   const mergedData = useMemo<DashboardResponseDTO | undefined>(() => {
     if (!liveQuery.data) return undefined;
+    const baseCurve = curveQuery.data?.equityCurve ?? [];
+    const liveTimeSec = Math.floor(
+      new Date(liveQuery.data.serverTime).getTime() / 1000,
+    );
+    const lastHistTime =
+      baseCurve.length > 0 ? baseCurve[baseCurve.length - 1].time : 0;
+
+    // Append live Balance & Equity point so both curves move every 3s with zero DB writes
+    const liveCurve =
+      liveQuery.data.summary.totalAccounts > 0
+        ? [
+            ...baseCurve,
+            {
+              time: Math.max(liveTimeSec, lastHistTime + 1),
+              balance: liveQuery.data.summary.totalBalance,
+              equity: liveQuery.data.summary.totalEquity,
+            },
+          ]
+        : baseCurve;
+
     return {
       ...liveQuery.data,
-      equityCurve: curveQuery.data?.equityCurve ?? [],
+      equityCurve: liveCurve,
     };
   }, [liveQuery.data, curveQuery.data]);
 

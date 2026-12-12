@@ -405,6 +405,8 @@ export function DesktopDashboard({
           data={data?.equityCurve ?? []}
           timeframe={timeframe}
           onTimeframeChange={onTimeframeChange}
+          liveBalance={summary.totalBalance}
+          liveEquity={summary.totalEquity}
         />
       </main>
     </div>

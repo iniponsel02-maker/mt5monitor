@@ -222,6 +222,8 @@ export function MobileDashboard({
               data={data?.equityCurve ?? []}
               timeframe={timeframe}
               onTimeframeChange={onTimeframeChange}
+              liveBalance={summary.totalBalance}
+              liveEquity={summary.totalEquity}
             />
           </>
         )}
