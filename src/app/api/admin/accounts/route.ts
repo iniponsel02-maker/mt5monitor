@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { auth } from "@/auth";
 import { prisma } from "@/lib/prisma";
 
-// GET /api/admin/accounts — list all trading accounts (admin only)
+// GET /api/admin/accounts â€” list all trading accounts (admin only)
 export async function GET(_request: NextRequest) {
   const session = await auth();
   if (!session?.user || session.user.role !== "ADMIN") {
