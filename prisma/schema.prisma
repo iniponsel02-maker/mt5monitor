@@ -42,9 +42,10 @@ model TradingAccount {
   isConnected   Boolean          @default(false) // Broker connection state inside MT5
   lastUpdated   DateTime         @default(now())
 
-  positions     LivePosition[]
-  snapshots     EquitySnapshot[]
-  users         AccountAccess[]
+  positions         LivePosition[]
+  snapshots         EquitySnapshot[]
+  dailyPerformances DailyPerformance[]
+  users             AccountAccess[]
 }
 
 model AccountAccess {
@@ -89,4 +90,19 @@ model EquitySnapshot {
   tradingAccount   TradingAccount @relation(fields: [tradingAccountId], references: [id], onDelete: Cascade)
 
   @@index([tradingAccountId, recordedAt])
+}
+
+model DailyPerformance {
+  id               String         @id @default(cuid())
+  tradingAccountId String
+  date             String         // "YYYY-MM-DD" (UTC)
+  realizedProfit   Float          @default(0)
+  tradesCount      Int            @default(0)
+  winCount         Int            @default(0)
+  updatedAt        DateTime       @updatedAt
+
+  tradingAccount   TradingAccount @relation(fields: [tradingAccountId], references: [id], onDelete: Cascade)
+
+  @@unique([tradingAccountId, date])
+  @@index([tradingAccountId, date])
 }

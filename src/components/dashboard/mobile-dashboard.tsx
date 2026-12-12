@@ -11,10 +11,12 @@ import {
 import { signOut } from "next-auth/react";
 import Link from "next/link";
 import { useState } from "react";
+import { DailyProfitSection } from "@/components/dashboard/daily-profit-section";
 import {
   EquityChart,
   type Timeframe,
 } from "@/components/dashboard/equity-chart";
+import { SymbolExposure } from "@/components/dashboard/symbol-exposure";
 import { ThemeToggle } from "@/components/theme-toggle";
 import {
   formatCurrency,
@@ -155,13 +157,31 @@ export function MobileDashboard({
                 {isLoading ? "—" : formatCurrency(summary.totalEquity)}
               </p>
 
-              <div className="mt-4 grid grid-cols-2 gap-3 border-t border-[var(--border-subtle)] pt-3 text-xs">
+              <div className="mt-4 grid grid-cols-3 gap-2 border-t border-[var(--border-subtle)] pt-3 text-xs">
                 <div>
                   <span className="block text-[11px] text-[var(--text-muted)]">
                     Balance
                   </span>
                   <span className="font-mono font-medium tabular-nums text-[var(--text-primary)]">
                     {isLoading ? "—" : formatCurrency(summary.totalBalance)}
+                  </span>
+                </div>
+                <div className="text-center">
+                  <span className="block text-[11px] text-[var(--text-muted)]">
+                    Drawdown
+                  </span>
+                  <span
+                    className={`font-mono font-medium tabular-nums ${
+                      summary.totalFloatingPl < 0
+                        ? "text-[#F43F5E]"
+                        : "text-[var(--text-primary)]"
+                    }`}
+                  >
+                    {isLoading || summary.totalBalance <= 0
+                      ? "0.00%"
+                      : summary.totalFloatingPl < 0
+                        ? `${((summary.totalFloatingPl / summary.totalBalance) * 100).toFixed(2)}%`
+                        : "0.00%"}
                   </span>
                 </div>
                 <div className="text-right">
@@ -247,6 +267,13 @@ export function MobileDashboard({
               liveBalance={summary.totalBalance}
               liveEquity={summary.totalEquity}
             />
+
+            {/* Closed Profit History (Today - 60D) */}
+            <DailyProfitSection
+              summary={data?.performanceSummary}
+              history={data?.dailyHistory}
+              compact
+            />
           </>
         )}
 
@@ -287,6 +314,10 @@ export function MobileDashboard({
             )}
 
             {/* Stacked Native Position Cards */}
+            {positions.length > 0 && (
+              <SymbolExposure positions={positions} />
+            )}
+
             {positions.length === 0 ? (
               <div className="rounded-xl border border-dashed border-[var(--border-subtle)] bg-[var(--bg-surface)] p-8 text-center text-xs text-[var(--text-muted)]">
                 No open positions right now.
@@ -431,9 +462,21 @@ export function MobileDashboard({
                   </div>
 
                   <div className="mt-3 flex items-center justify-between border-t border-[var(--border-subtle)] pt-2 text-[11px] text-[var(--text-muted)]">
-                    <span className="text-emerald-500">
-                      {acc.positions.length} open · View positions →
-                    </span>
+                    <div className="flex items-center gap-1.5">
+                      <span className="text-emerald-500">
+                        {acc.positions.length} open · View →
+                      </span>
+                      {acc.isOnline && !acc.isConnected && (
+                        <span className="rounded bg-amber-500/15 px-1.5 py-0.5 font-mono text-[9px] text-amber-500">
+                          BROKER DC
+                        </span>
+                      )}
+                      {acc.marginLevel > 0 && acc.marginLevel < 200 && (
+                        <span className="rounded bg-rose-500/15 px-1.5 py-0.5 font-mono text-[9px] text-rose-500">
+                          LOW MARGIN
+                        </span>
+                      )}
+                    </div>
                     <span className="font-mono tabular-nums">
                       {formatTimeAgo(acc.lastUpdated, data?.serverTime)}
                     </span>

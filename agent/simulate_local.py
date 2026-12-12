@@ -41,6 +41,9 @@ def main() -> None:
 
         now = datetime.now(timezone.utc)
         save_snapshot = tick == 1 or tick % 20 == 0
+        today_str = now.strftime("%Y-%m-%d")
+        yesterday_str = (now - timedelta(days=1)).strftime("%Y-%m-%d")
+        two_days_str = (now - timedelta(days=2)).strftime("%Y-%m-%d")
 
         payload = {
             "timestamp": now.isoformat(),
@@ -74,6 +77,11 @@ def main() -> None:
                             "openTime": (now - timedelta(hours=3)).isoformat(),
                         }
                     ],
+                    "dailyPerformances": [
+                        {"date": two_days_str, "realizedProfit": 85.40, "tradesCount": 4, "winCount": 3},
+                        {"date": yesterday_str, "realizedProfit": -32.10, "tradesCount": 3, "winCount": 1},
+                        {"date": today_str, "realizedProfit": 142.80, "tradesCount": 6, "winCount": 5},
+                    ],
                 },
                 {
                     "accountNumber": "88401290",
@@ -102,6 +110,11 @@ def main() -> None:
                             "profit": eur_profit,
                             "openTime": (now - timedelta(hours=6)).isoformat(),
                         }
+                    ],
+                    "dailyPerformances": [
+                        {"date": two_days_str, "realizedProfit": 110.00, "tradesCount": 2, "winCount": 2},
+                        {"date": yesterday_str, "realizedProfit": 64.50, "tradesCount": 4, "winCount": 3},
+                        {"date": today_str, "realizedProfit": -18.25, "tradesCount": 2, "winCount": 1},
                     ],
                 },
             ],

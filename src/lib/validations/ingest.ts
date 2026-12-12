@@ -14,6 +14,13 @@ export const positionSchema = z.object({
   openTime: z.string().datetime({ offset: true }),
 });
 
+export const dailyPerformanceIngestSchema = z.object({
+  date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+  realizedProfit: z.number(),
+  tradesCount: z.number().int().nonnegative(),
+  winCount: z.number().int().nonnegative(),
+});
+
 export const accountIngestSchema = z.object({
   accountNumber: z.string().min(1),
   broker: z.string().trim().min(1).catch("Unknown"),
@@ -28,6 +35,7 @@ export const accountIngestSchema = z.object({
   marginLevel: z.number(),
   floatingPl: z.number(),
   positions: z.array(positionSchema),
+  dailyPerformances: z.array(dailyPerformanceIngestSchema).optional(),
 });
 
 export const ingestPayloadSchema = z.object({
@@ -39,3 +47,6 @@ export const ingestPayloadSchema = z.object({
 export type IngestPayload = z.infer<typeof ingestPayloadSchema>;
 export type AccountIngest = z.infer<typeof accountIngestSchema>;
 export type PositionIngest = z.infer<typeof positionSchema>;
+export type DailyPerformanceIngest = z.infer<
+  typeof dailyPerformanceIngestSchema
+>;

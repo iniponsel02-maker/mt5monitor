@@ -42,6 +42,25 @@ export interface EquityPointDTO {
   equity: number;
 }
 
+export interface DailyPerformancePointDTO {
+  date: string; // "YYYY-MM-DD"
+  realizedProfit: number;
+  tradesCount: number;
+  winCount: number;
+}
+
+export interface PerformanceSummaryDTO {
+  todayProfit: number;
+  todayTrades: number;
+  todayWins: number;
+  yesterdayProfit: number;
+  yesterdayTrades: number;
+  yesterdayWins: number;
+  profit7d: number;
+  profit30d: number;
+  profit60d: number;
+}
+
 export interface DashboardSummaryDTO {
   totalBalance: number;
   totalEquity: number;
@@ -56,4 +75,6 @@ export interface DashboardResponseDTO {
   summary: DashboardSummaryDTO;
   accounts: TradingAccountDTO[];
   equityCurve: EquityPointDTO[];
+  performanceSummary?: PerformanceSummaryDTO;
+  dailyHistory?: DailyPerformancePointDTO[];
 }

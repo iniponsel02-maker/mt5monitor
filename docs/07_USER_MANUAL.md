@@ -45,6 +45,9 @@ Panduan ini ditujukan untuk pengguna aplikasi web **MT5 Live Monitor** baik deng
    - Menampilkan grafik area **Equity** (hijau) dan garis **Balance** (biru) yang bergerak live di ujung kanan setiap 3 detik.
    - Klik pill **Equity** atau **Balance** di legend grafik untuk menampilkan/menyembunyikan masing-masing garis beserta nilai terkininya.
    - Gunakan tombol **`24H | 7D | 30D`** di kanan atas grafik untuk mengubah rentang waktu.
+6. **Closed Profit History (Today – 60D) & Risk Indicators:**
+   - Menampilkan total profit terealisasi untuk **Today**, **Yesterday**, **7 Days**, **30 Days**, dan **60 Days** (beserta jumlah transaksi & Win Rate harian), plus grafik batang profit harian hingga 60 hari ke belakang.
+   - Menampilkan **Floating Drawdown %** di KPI `Floating P/L`, ringkasan **Symbol Exposure** (total lot `BUY`/`SELL` per pair), serta badge peringatan `BROKER DC` / `LOW MARGIN` jika ada terminal yang bermasalah.
 
 ### B. Tampilan Mobile (`< 768px`)
 Tampilan mobile dirancang menyerupai aplikasi trading Android dengan **Bottom Navigation Bar** berisi 4 tab:

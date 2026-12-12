@@ -3,10 +3,12 @@
 import { Activity, LogOut, Settings } from "lucide-react";
 import { signOut } from "next-auth/react";
 import Link from "next/link";
+import { DailyProfitSection } from "@/components/dashboard/daily-profit-section";
 import {
   EquityChart,
   type Timeframe,
 } from "@/components/dashboard/equity-chart";
+import { SymbolExposure } from "@/components/dashboard/symbol-exposure";
 import { ThemeToggle } from "@/components/theme-toggle";
 import {
   formatCurrency,
@@ -197,6 +199,20 @@ export function DesktopDashboard({
                 ? "—"
                 : formatCurrency(summary.totalFloatingPl, "USD", true)}
             </p>
+            {!isLoading && summary.totalBalance > 0 && (
+              <p
+                className={`mt-0.5 font-mono text-[11px] tabular-nums ${
+                  summary.totalFloatingPl < 0
+                    ? "text-[#F43F5E]"
+                    : "text-[var(--text-muted)]"
+                }`}
+              >
+                DD{" "}
+                {summary.totalFloatingPl < 0
+                  ? `${((summary.totalFloatingPl / summary.totalBalance) * 100).toFixed(2)}%`
+                  : "0.00%"}
+              </p>
+            )}
           </div>
 
           <div className="rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4">
@@ -327,7 +343,19 @@ export function DesktopDashboard({
                     </div>
 
                     <div className="mt-3 flex items-center justify-between border-t border-[var(--border-subtle)] pt-2 text-[11px] text-[var(--text-muted)]">
-                      <span>{acc.positions.length} open</span>
+                      <div className="flex items-center gap-2">
+                        <span>{acc.positions.length} open</span>
+                        {acc.isOnline && !acc.isConnected && (
+                          <span className="rounded bg-amber-500/15 px-1.5 py-0.5 font-mono text-[10px] text-amber-500">
+                            BROKER DC
+                          </span>
+                        )}
+                        {acc.marginLevel > 0 && acc.marginLevel < 200 && (
+                          <span className="rounded bg-rose-500/15 px-1.5 py-0.5 font-mono text-[10px] text-rose-500">
+                            LOW MARGIN
+                          </span>
+                        )}
+                      </div>
                       <span className="font-mono tabular-nums">
                         {formatTimeAgo(acc.lastUpdated, data?.serverTime)}
                       </span>
@@ -338,6 +366,11 @@ export function DesktopDashboard({
             </div>
           )}
         </section>
+
+        {/* Live Open Positions */}
+        {positions.length > 0 && (
+          <SymbolExposure positions={positions} />
+        )}
 
         {/* High-Density Institutional Open Positions Table */}
         <section className="rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)]">
@@ -438,6 +471,12 @@ export function DesktopDashboard({
           onTimeframeChange={onTimeframeChange}
           liveBalance={summary.totalBalance}
           liveEquity={summary.totalEquity}
+        />
+
+        {/* Closed Profit History (Today - 60D) */}
+        <DailyProfitSection
+          summary={data?.performanceSummary}
+          history={data?.dailyHistory}
         />
       </main>
     </div>

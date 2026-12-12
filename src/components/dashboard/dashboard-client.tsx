@@ -46,7 +46,7 @@ export function DashboardClient({ user }: DashboardClientProps) {
   );
   const [timeframe, setTimeframe] = useState<Timeframe>("24H");
 
-  // Live 3-second poll skips heavy EquitySnapshot reads to protect free-tier DB
+  // Live 3-second poll skips heavy EquitySnapshot & DailyPerformance reads
   const liveQuery = useQuery({
     queryKey: ["dashboard-live", selectedAccountId],
     queryFn: () => fetchDashboard(timeframe, selectedAccountId, false),
@@ -54,12 +54,12 @@ export function DashboardClient({ user }: DashboardClientProps) {
     refetchIntervalInBackground: false,
   });
 
-  // Equity curve updates every 30 minutes on backend; poll every 5 minutes
+  // Historical curve & 60-day closed profit summary refresh every 60 seconds
   const curveQuery = useQuery({
     queryKey: ["dashboard-curve", timeframe, selectedAccountId],
     queryFn: () => fetchDashboard(timeframe, selectedAccountId, true),
-    staleTime: 60_000,
-    refetchInterval: 5 * 60_000,
+    staleTime: 30_000,
+    refetchInterval: 60_000,
     refetchIntervalInBackground: false,
   });
 
@@ -88,6 +88,8 @@ export function DashboardClient({ user }: DashboardClientProps) {
     return {
       ...liveQuery.data,
       equityCurve: liveCurve,
+      performanceSummary: curveQuery.data?.performanceSummary,
+      dailyHistory: curveQuery.data?.dailyHistory,
     };
   }, [liveQuery.data, curveQuery.data]);
 

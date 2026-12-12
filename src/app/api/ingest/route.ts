@@ -4,6 +4,7 @@ import { prisma } from "@/lib/prisma";
 import { ingestPayloadSchema } from "@/lib/validations/ingest";
 
 const THIRTY_DAYS_MS = 30 * 24 * 60 * 60 * 1000;
+const SIXTY_DAYS_MS = 60 * 24 * 60 * 60 * 1000;
 
 function isValidAgentSecret(authHeader: string | null): boolean {
   const expectedSecret = process.env.AGENT_API_SECRET;
@@ -153,12 +154,51 @@ export async function POST(request: NextRequest) {
             },
           });
         }
+
+        if (account.dailyPerformances && account.dailyPerformances.length > 0) {
+          await Promise.all(
+            account.dailyPerformances.map((dp) =>
+              tx.dailyPerformance.upsert({
+                where: {
+                  tradingAccountId_date: {
+                    tradingAccountId: tradingAccount.id,
+                    date: dp.date,
+                  },
+                },
+                create: {
+                  tradingAccountId: tradingAccount.id,
+                  date: dp.date,
+                  realizedProfit: dp.realizedProfit,
+                  tradesCount: dp.tradesCount,
+                  winCount: dp.winCount,
+                },
+                update: {
+                  realizedProfit: dp.realizedProfit,
+                  tradesCount: dp.tradesCount,
+                  winCount: dp.winCount,
+                },
+              }),
+            ),
+          );
+        }
       }
 
       if (saveSnapshot) {
         const cutoff = new Date(now.getTime() - THIRTY_DAYS_MS);
         await tx.equitySnapshot.deleteMany({
           where: { recordedAt: { lt: cutoff } },
+        });
+      }
+
+      const hasPerfUpdates = accounts.some(
+        (acc) => acc.dailyPerformances && acc.dailyPerformances.length > 0,
+      );
+      if (hasPerfUpdates) {
+        const cutoffDateStr = new Date(now.getTime() - SIXTY_DAYS_MS)
+          .toISOString()
+          .slice(0, 10);
+        await tx.dailyPerformance.deleteMany({
+          where: { date: { lt: cutoffDateStr } },
         });
       }
     }, { maxWait: 5000, timeout: 15000 });

@@ -2,18 +2,25 @@ import { NextRequest, NextResponse } from "next/server";
 import { auth } from "@/auth";
 import { prisma } from "@/lib/prisma";
 import type {
+  DailyPerformancePointDTO,
   DashboardResponseDTO,
   EquityPointDTO,
+  PerformanceSummaryDTO,
   TradingAccountDTO,
 } from "@/types/dashboard";
 
 const ONLINE_THRESHOLD_MS = 15_000;
+const DAY_MS = 24 * 60 * 60 * 1000;
 
 const TIMEFRAME_MS: Record<string, number> = {
-  "24H": 24 * 60 * 60 * 1000,
-  "7D": 7 * 24 * 60 * 60 * 1000,
-  "30D": 30 * 24 * 60 * 60 * 1000,
+  "24H": DAY_MS,
+  "7D": 7 * DAY_MS,
+  "30D": 30 * DAY_MS,
 };
+
+function utcDateStr(ms: number): string {
+  return new Date(ms).toISOString().slice(0, 10);
+}
 
 export async function GET(request: NextRequest) {
   const session = await auth();
@@ -53,26 +60,43 @@ export async function GET(request: NextRequest) {
   });
 
   const permittedIds = accounts.map((a) => a.id);
-  const snapshotAccountIds =
+  const scopedIds =
     selectedAccountId && permittedIds.includes(selectedAccountId)
       ? [selectedAccountId]
       : permittedIds;
 
-  const snapshots =
-    includeCurve && snapshotAccountIds.length > 0
-      ? await prisma.equitySnapshot.findMany({
-          where: {
-            tradingAccountId: { in: snapshotAccountIds },
-            recordedAt: { gte: since },
-          },
-          select: {
-            recordedAt: true,
-            balance: true,
-            equity: true,
-          },
-          orderBy: { recordedAt: "asc" },
-        })
-      : [];
+  const sixtyDaysAgoStr = utcDateStr(nowMs - 59 * DAY_MS);
+
+  const [snapshots, dailyRows] =
+    includeCurve && scopedIds.length > 0
+      ? await Promise.all([
+          prisma.equitySnapshot.findMany({
+            where: {
+              tradingAccountId: { in: scopedIds },
+              recordedAt: { gte: since },
+            },
+            select: {
+              recordedAt: true,
+              balance: true,
+              equity: true,
+            },
+            orderBy: { recordedAt: "asc" },
+          }),
+          prisma.dailyPerformance.findMany({
+            where: {
+              tradingAccountId: { in: scopedIds },
+              date: { gte: sixtyDaysAgoStr },
+            },
+            select: {
+              date: true,
+              realizedProfit: true,
+              tradesCount: true,
+              winCount: true,
+            },
+            orderBy: { date: "asc" },
+          }),
+        ])
+      : [[], []];
 
   // Bucket snapshots by 5-minute intervals to aggregate multi-account curves cleanly
   const buckets = new Map<number, { balance: number; equity: number }>();
@@ -92,6 +116,63 @@ export async function GET(request: NextRequest) {
       balance: values.balance,
       equity: values.equity,
     }));
+
+  let performanceSummary: PerformanceSummaryDTO | undefined;
+  let dailyHistory: DailyPerformancePointDTO[] | undefined;
+
+  if (includeCurve) {
+    const byDate = new Map<string, DailyPerformancePointDTO>();
+    for (const row of dailyRows) {
+      const existing = byDate.get(row.date) ?? {
+        date: row.date,
+        realizedProfit: 0,
+        tradesCount: 0,
+        winCount: 0,
+      };
+      byDate.set(row.date, {
+        date: row.date,
+        realizedProfit: Number(
+          (existing.realizedProfit + row.realizedProfit).toFixed(2),
+        ),
+        tradesCount: existing.tradesCount + row.tradesCount,
+        winCount: existing.winCount + row.winCount,
+      });
+    }
+
+    dailyHistory = Array.from(byDate.values()).sort((a, b) =>
+      a.date.localeCompare(b.date),
+    );
+
+    const todayStr = utcDateStr(nowMs);
+    const yesterdayStr = utcDateStr(nowMs - DAY_MS);
+    const d7Str = utcDateStr(nowMs - 6 * DAY_MS);
+    const d30Str = utcDateStr(nowMs - 29 * DAY_MS);
+
+    const todayRow = byDate.get(todayStr);
+    const yesterdayRow = byDate.get(yesterdayStr);
+
+    let profit7d = 0;
+    let profit30d = 0;
+    let profit60d = 0;
+
+    for (const item of dailyHistory) {
+      profit60d += item.realizedProfit;
+      if (item.date >= d30Str) profit30d += item.realizedProfit;
+      if (item.date >= d7Str) profit7d += item.realizedProfit;
+    }
+
+    performanceSummary = {
+      todayProfit: todayRow?.realizedProfit ?? 0,
+      todayTrades: todayRow?.tradesCount ?? 0,
+      todayWins: todayRow?.winCount ?? 0,
+      yesterdayProfit: yesterdayRow?.realizedProfit ?? 0,
+      yesterdayTrades: yesterdayRow?.tradesCount ?? 0,
+      yesterdayWins: yesterdayRow?.winCount ?? 0,
+      profit7d: Number(profit7d.toFixed(2)),
+      profit30d: Number(profit30d.toFixed(2)),
+      profit60d: Number(profit60d.toFixed(2)),
+    };
+  }
 
   const accountDtos: TradingAccountDTO[] = accounts.map((acc) => ({
     id: acc.id,
@@ -164,6 +245,8 @@ export async function GET(request: NextRequest) {
     },
     accounts: accountDtos,
     equityCurve,
+    ...(performanceSummary ? { performanceSummary } : {}),
+    ...(dailyHistory ? { dailyHistory } : {}),
   };
 
   return NextResponse.json(response, {
