@@ -1,10 +1,12 @@
 import { PrismaClient, Role } from "@prisma/client";
 import bcrypt from "bcryptjs";
 
-try {
-  process.loadEnvFile?.();
-} catch {
-  // Ignore when .env is absent (e.g., production env vars already loaded)
+if (!process.env.DATABASE_URL) {
+  try {
+    process.loadEnvFile?.();
+  } catch {
+    // Ignore when .env is absent (e.g., production env vars already loaded)
+  }
 }
 
 const prisma = new PrismaClient();
