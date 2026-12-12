@@ -1,0 +1,14 @@
+{
+  "poll_interval_seconds": 3,
+  "snapshot_interval_minutes": 30,
+  "terminals": [
+    {
+      "name": "Broker_A_Main",
+      "path": "C:/Program Files/MetaTrader 5/terminal64.exe"
+    },
+    {
+      "name": "Broker_B_Prop",
+      "path": "C:/MT5_Terminals/BrokerB/terminal64.exe"
+    }
+  ]
+}
