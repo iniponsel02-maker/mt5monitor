@@ -4,7 +4,7 @@ import { z } from "zod";
 import { auth } from "@/auth";
 import { prisma } from "@/lib/prisma";
 
-// DELETE /api/admin/accounts/[id] â€” permanently remove a trading account
+// DELETE /api/admin/accounts/[id] — permanently remove a trading account
 export async function DELETE(
   _request: NextRequest,
   context: { params: Promise<{ id: string }> },
